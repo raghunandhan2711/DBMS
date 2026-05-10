@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resources — LearnSphere</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header id="navbar" class="navbar"></header>
+    <div class="main-content">
+        <div class="page-header flex justify-between items-center">
+            <div>
+                <h1>📚 <span class="gradient-text">Resource Library</span></h1>
+                <p>Community-curated learning resources — share and discover</p>
+            </div>
+            <button class="btn btn-primary" onclick="openShareModal()">+ Share Resource</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="filterResources('all',this)">All</button>
+            <button class="tab" onclick="filterResources('pdf',this)">📄 PDFs</button>
+            <button class="tab" onclick="filterResources('video',this)">🎬 Videos</button>
+            <button class="tab" onclick="filterResources('article',this)">📰 Articles</button>
+            <button class="tab" onclick="filterResources('code',this)">💻 Code</button>
+            <button class="tab" onclick="filterResources('notes',this)">📝 Notes</button>
+        </div>
+
+        <div class="grid-3" id="resources-grid"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Share Modal -->
+    <div class="modal-overlay" id="share-modal">
+        <div class="modal">
+            <h2>Share a Resource</h2>
+            <form id="share-form">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" class="form-control" id="res-title" placeholder="Resource title" required>
+                </div>
+                <div class="form-group">
+                    <label>Type</label>
+                    <select class="form-control" id="res-type" required>
+                        <option value="link">🔗 Link</option>
+                        <option value="pdf">📄 PDF</option>
+                        <option value="video">🎬 Video</option>
+                        <option value="article">📰 Article</option>
+                        <option value="code">💻 Code</option>
+                        <option value="notes">📝 Notes</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>URL</label>
+                    <input type="url" class="form-control" id="res-url" placeholder="https://..." required>
+                </div>
+                <div class="form-group">
+                    <label>Related Skill</label>
+                    <select class="form-control" id="res-skill"><option value="">— None —</option></select>
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea class="form-control" id="res-desc" placeholder="What's this resource about?"></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeShareModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Share</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let allResources = [];
+        const typeIcons = { pdf: '📄', video: '🎬', article: '📰', link: '🔗', code: '💻', notes: '📝' };
+
+        function openShareModal() {
+            if (!requireAuth()) return;
+            document.getElementById('share-modal').classList.add('active');
+        }
+        function closeShareModal() { document.getElementById('share-modal').classList.remove('active'); }
+
+        function filterResources(type, btn) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            renderResources(type === 'all' ? allResources : allResources.filter(r => r.resource_type === type));
+        }
+
+        function renderResources(resources) {
+            const grid = document.getElementById('resources-grid');
+            if (resources.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><div class="icon">📚</div><h3>No resources found</h3></div>';
+                return;
+            }
+            grid.innerHTML = resources.map(r => `
+                <div class="card">
+                    <div class="card-header">
+                        <span style="font-size:1.5rem">${typeIcons[r.resource_type] || '📎'}</span>
+                        <span class="badge badge-purple">${r.skill_name || 'General'}</span>
+                    </div>
+                    <h3 class="card-title mb-1">${r.title}</h3>
+                    <p class="text-sm text-muted mb-2">${r.description || ''}</p>
+                    <div class="flex items-center gap-1 mb-2">
+                        ${renderAvatar(r.uploader_name, 'sm')}
+                        <span class="text-xs text-muted">@${r.uploader_name} • ${timeAgo(r.created_at)}</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <div class="flex gap-2">
+                            <span class="text-sm" style="color:var(--accent-green)">👍 ${r.vote_score}</span>
+                            <span class="text-xs text-muted">📥 ${r.download_count}</span>
+                        </div>
+                        <div class="flex gap-1">
+                            <button class="btn btn-ghost btn-sm" onclick="vote(${r.resource_id},'upvote')">👍</button>
+                            <a href="${r.resource_url}" target="_blank" class="btn btn-primary btn-sm">Open →</a>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function vote(resourceId, type) {
+            if (!requireAuth()) return;
+            try {
+                await apiPost(`/resources/${resourceId}/vote`, { user_id: currentUser.user_id, vote_type: type });
+                showToast('Vote recorded!');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                allResources = await apiGet('/resources');
+                renderResources(allResources);
+
+                const skills = await apiGet('/skills/all');
+                document.getElementById('res-skill').innerHTML = '<option value="">— None —</option>' +
+                    skills.map(s => `<option value="${s.skill_id}">${s.skill_name}</option>`).join('');
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        document.getElementById('share-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!requireAuth()) return;
+            try {
+                await apiPost('/resources', {
+                    uploader_id: currentUser.user_id,
+                    skill_id: document.getElementById('res-skill').value || null,
+                    title: document.getElementById('res-title').value,
+                    description: document.getElementById('res-desc').value,
+                    resource_type: document.getElementById('res-type').value,
+                    resource_url: document.getElementById('res-url').value
+                });
+                showToast('Resource shared! +20 XP');
+                closeShareModal();
+                allResources = await apiGet('/resources');
+                renderResources(allResources);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+
+        document.querySelectorAll('.modal-overlay').forEach(o => {
+            o.addEventListener('click', e => { if (e.target === o) o.classList.remove('active'); });
+        });
+    </script>
+</body>
+</html>

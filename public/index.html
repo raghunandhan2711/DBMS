@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="LearnSphere — A peer-to-peer learning platform where students teach, learn, and grow together.">
+    <title>LearnSphere — Peer-to-Peer Learning</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header id="navbar" class="navbar"></header>
+
+    <main>
+        <section class="hero">
+            <h1>Learn Together,<br><span class="gradient-text">Grow Together</span></h1>
+            <p>Connect with peers who share your passion for learning. Teach what you know, learn what you don't — all in one vibrant community.</p>
+            <div class="hero-actions">
+                <a href="/register.html" class="btn btn-primary btn-lg">Get Started Free</a>
+                <a href="/skills.html" class="btn btn-secondary btn-lg">Browse Skills</a>
+            </div>
+        </section>
+
+        <!-- Stats Bar -->
+        <section style="max-width:900px;margin:0 auto 4rem;padding:0 2rem">
+            <div class="stats-grid" id="platform-stats">
+                <div class="stat-card">
+                    <div class="stat-icon purple">👥</div>
+                    <div><div class="stat-value" id="stat-users">—</div><div class="stat-label">Active Learners</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon cyan">🎯</div>
+                    <div><div class="stat-value" id="stat-skills">—</div><div class="stat-label">Skills Available</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon green">📅</div>
+                    <div><div class="stat-value" id="stat-sessions">—</div><div class="stat-label">Sessions Completed</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon amber">👥</div>
+                    <div><div class="stat-value" id="stat-groups">—</div><div class="stat-label">Study Groups</div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features -->
+        <section class="features-section">
+            <h2><span class="gradient-text">Everything You Need</span></h2>
+            <p class="subtitle">Powerful tools to make peer learning seamless and effective</p>
+            <div class="grid-3">
+                <div class="card feature-card">
+                    <div class="icon-wrapper" style="background:rgba(139,92,246,.15);color:var(--accent-purple)">🎯</div>
+                    <h3>Skill Exchange</h3>
+                    <p>List skills you can teach and discover peers who can help you learn new ones. Find your perfect learning match.</p>
+                </div>
+                <div class="card feature-card">
+                    <div class="icon-wrapper" style="background:rgba(6,182,212,.15);color:var(--accent-cyan)">📅</div>
+                    <h3>1-on-1 Sessions</h3>
+                    <p>Book personalized learning sessions with expert peers. Learn at your own pace with dedicated attention.</p>
+                </div>
+                <div class="card feature-card">
+                    <div class="icon-wrapper" style="background:rgba(16,185,129,.15);color:var(--accent-green)">👥</div>
+                    <h3>Study Groups</h3>
+                    <p>Join or create study groups for collaborative learning. Tackle challenges together and stay motivated.</p>
+                </div>
+                <div class="card feature-card">
+                    <div class="icon-wrapper" style="background:rgba(236,72,153,.15);color:var(--accent-pink)">💬</div>
+                    <h3>Discussion Forum</h3>
+                    <p>Ask questions, share knowledge, and engage in meaningful discussions with the community.</p>
+                </div>
+                <div class="card feature-card">
+                    <div class="icon-wrapper" style="background:rgba(245,158,11,.15);color:var(--accent-amber)">📚</div>
+                    <h3>Resource Library</h3>
+                    <p>Share and discover curated learning resources — articles, videos, code snippets, and more.</p>
+                </div>
+                <div class="card feature-card">
+                    <div class="icon-wrapper" style="background:rgba(239,68,68,.15);color:var(--accent-red)">⭐</div>
+                    <h3>Reviews & XP</h3>
+                    <p>Earn XP for every contribution, climb the leaderboard, and build your reputation as a valued peer.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Top Tutors Preview -->
+        <section class="features-section">
+            <h2><span class="gradient-text">Top Tutors</span></h2>
+            <p class="subtitle">Learn from the best-rated peers in the community</p>
+            <div class="grid-3" id="top-tutors"></div>
+        </section>
+    </main>
+
+    <footer style="text-align:center;padding:3rem 2rem;color:var(--text-muted);font-size:0.85rem;border-top:1px solid var(--border-subtle)">
+        <p>LearnSphere © 2026 — Built with ❤️ for peer learners everywhere</p>
+    </footer>
+
+    <script src="/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                // Load platform stats
+                const [users, skills, sessions, groups] = await Promise.all([
+                    apiGet('/auth/users'),
+                    apiGet('/skills/all'),
+                    apiGet('/sessions'),
+                    apiGet('/groups')
+                ]);
+                document.getElementById('stat-users').textContent = users.length;
+                document.getElementById('stat-skills').textContent = skills.length;
+                document.getElementById('stat-sessions').textContent = sessions.filter(s => s.status === 'completed').length;
+                document.getElementById('stat-groups').textContent = groups.length;
+
+                // Load top tutors
+                const leaderboard = await apiGet('/reviews/leaderboard');
+                const tutorsEl = document.getElementById('top-tutors');
+                tutorsEl.innerHTML = leaderboard.slice(0, 3).map(t => `
+                    <div class="card" style="text-align:center;padding:2rem">
+                        ${renderAvatar(t.full_name, 'xl')}
+                        <h3 style="margin-top:1rem">${t.full_name}</h3>
+                        <p class="text-sm text-muted">@${t.username}</p>
+                        <div style="margin:0.75rem 0">${renderStars(t.avg_rating)}</div>
+                        <div class="flex items-center justify-between" style="justify-content:center;gap:1.5rem;margin-top:0.5rem">
+                            <span class="text-xs text-muted">${t.avg_rating} rating</span>
+                            <span class="text-xs text-muted">${t.sessions_taught} sessions</span>
+                        </div>
+                        <span class="badge badge-purple mt-1">${t.tutor_rank}</span>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.log('API not available — showing static content');
+            }
+        });
+    </script>
+</body>
+</html>

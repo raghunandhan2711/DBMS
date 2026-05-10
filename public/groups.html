@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Groups — LearnSphere</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header id="navbar" class="navbar"></header>
+    <div class="main-content">
+        <div class="page-header flex justify-between items-center">
+            <div>
+                <h1>👥 <span class="gradient-text">Study Groups</span></h1>
+                <p>Join collaborative learning groups and grow together</p>
+            </div>
+            <button class="btn btn-primary" onclick="openCreateModal()">+ Create Group</button>
+        </div>
+
+        <div class="grid-3" id="groups-grid"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Create Group Modal -->
+    <div class="modal-overlay" id="create-modal">
+        <div class="modal">
+            <h2>Create Study Group</h2>
+            <form id="create-form">
+                <div class="form-group">
+                    <label>Group Name</label>
+                    <input type="text" class="form-control" id="grp-name" placeholder="e.g., React Builders Club" required>
+                </div>
+                <div class="form-group">
+                    <label>Skill / Topic</label>
+                    <select class="form-control" id="grp-skill" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea class="form-control" id="grp-desc" placeholder="What will this group focus on?"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Max Members</label>
+                    <input type="number" class="form-control" id="grp-max" value="10" min="2" max="50">
+                </div>
+                <div class="form-group">
+                    <label>Meeting Time</label>
+                    <input type="datetime-local" class="form-control" id="grp-time">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeCreateModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Group</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        function openCreateModal() {
+            if (!requireAuth()) return;
+            document.getElementById('create-modal').classList.add('active');
+        }
+        function closeCreateModal() { document.getElementById('create-modal').classList.remove('active'); }
+
+        async function joinGroup(groupId) {
+            if (!requireAuth()) return;
+            try {
+                const res = await apiPost(`/groups/${groupId}/join`, { user_id: currentUser.user_id });
+                showToast(res.message);
+                loadGroups();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function viewMembers(groupId, groupName) {
+            try {
+                const members = await apiGet(`/groups/${groupId}/members`);
+                const overlay = document.createElement('div');
+                overlay.className = 'modal-overlay active';
+                overlay.innerHTML = `<div class="modal"><h2>Members of ${groupName}</h2>
+                    ${members.map(m => `
+                        <div class="leaderboard-item">
+                            ${renderAvatar(m.full_name)}
+                            <div class="leaderboard-info">
+                                <div class="name">${m.full_name}</div>
+                                <div class="meta">@${m.username} • Joined ${formatDate(m.joined_at)}</div>
+                            </div>
+                            <span class="badge badge-${m.role === 'admin' ? 'pink' : m.role === 'moderator' ? 'purple' : 'cyan'}">${m.role}</span>
+                        </div>
+                    `).join('')}
+                    <div class="modal-actions"><button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Close</button></div>
+                </div>`;
+                document.body.appendChild(overlay);
+                overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function loadGroups() {
+            const groups = await apiGet('/groups');
+            const grid = document.getElementById('groups-grid');
+            grid.innerHTML = groups.map(g => `
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">${g.group_name}</h3>
+                        ${statusBadge(g.status)}
+                    </div>
+                    <div class="flex gap-1 mb-1">
+                        <span class="badge badge-purple">${g.skill_name}</span>
+                        <span class="badge badge-cyan">${g.category}</span>
+                    </div>
+                    <p class="text-sm text-muted mb-2">${g.description || ''}</p>
+                    <div class="flex items-center gap-1 text-xs text-muted mb-1">
+                        ${renderAvatar(g.creator_name, 'sm')}
+                        <span>Created by @${g.creator_name}</span>
+                    </div>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-sm">👥 ${g.current_members}/${g.max_members} members</span>
+                        ${g.meeting_time ? `<span class="text-xs text-muted">📅 ${formatDateTime(g.meeting_time)}</span>` : ''}
+                    </div>
+                    <!-- Progress bar for capacity -->
+                    <div style="margin-top:0.75rem;height:4px;background:var(--bg-input);border-radius:2px;overflow:hidden">
+                        <div style="height:100%;width:${(g.current_members/g.max_members)*100}%;background:var(--gradient-primary);border-radius:2px"></div>
+                    </div>
+                    <div class="flex gap-1 mt-2">
+                        <button class="btn btn-primary btn-sm" onclick="joinGroup(${g.group_id})">Join</button>
+                        <button class="btn btn-ghost btn-sm" onclick="viewMembers(${g.group_id},'${g.group_name}')">Members</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                await loadGroups();
+                const skills = await apiGet('/skills/all');
+                document.getElementById('grp-skill').innerHTML = skills.map(s => `<option value="${s.skill_id}">${s.skill_name}</option>`).join('');
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        document.getElementById('create-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!requireAuth()) return;
+            try {
+                const res = await apiPost('/groups', {
+                    creator_id: currentUser.user_id,
+                    skill_id: parseInt(document.getElementById('grp-skill').value),
+                    group_name: document.getElementById('grp-name').value,
+                    description: document.getElementById('grp-desc').value,
+                    max_members: parseInt(document.getElementById('grp-max').value),
+                    meeting_time: document.getElementById('grp-time').value || null
+                });
+                showToast(res.message);
+                closeCreateModal();
+                loadGroups();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

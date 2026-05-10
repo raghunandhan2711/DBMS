@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forum — LearnSphere</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header id="navbar" class="navbar"></header>
+    <div class="main-content">
+        <div class="page-header flex justify-between items-center">
+            <div>
+                <h1>💬 <span class="gradient-text">Discussion Forum</span></h1>
+                <p>Ask questions, share knowledge, and help your peers</p>
+            </div>
+            <button class="btn btn-primary" onclick="openAskModal()">+ Ask Question</button>
+        </div>
+
+        <div id="forum-list"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Post Detail Modal -->
+    <div class="modal-overlay" id="post-modal">
+        <div class="modal" style="max-width:650px">
+            <div id="post-detail"></div>
+        </div>
+    </div>
+
+    <!-- Ask Question Modal -->
+    <div class="modal-overlay" id="ask-modal">
+        <div class="modal">
+            <h2>Ask a Question</h2>
+            <form id="ask-form">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" class="form-control" id="ask-title" placeholder="What's your question?" required>
+                </div>
+                <div class="form-group">
+                    <label>Related Skill (optional)</label>
+                    <select class="form-control" id="ask-skill"><option value="">— None —</option></select>
+                </div>
+                <div class="form-group">
+                    <label>Details</label>
+                    <textarea class="form-control" id="ask-content" placeholder="Provide context and details..." required></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeAskModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Post Question</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        function openAskModal() {
+            if (!requireAuth()) return;
+            document.getElementById('ask-modal').classList.add('active');
+        }
+        function closeAskModal() { document.getElementById('ask-modal').classList.remove('active'); }
+
+        async function viewPost(postId) {
+            try {
+                const data = await apiGet(`/forum/${postId}`);
+                const p = data.post;
+                document.getElementById('post-detail').innerHTML = `
+                    <div class="flex items-center gap-2 mb-2">
+                        ${renderAvatar(p.full_name)}
+                        <div>
+                            <strong>${p.full_name}</strong> <span class="text-xs text-muted">@${p.username}</span>
+                            <div class="text-xs text-muted">${timeAgo(p.created_at)} • 👁 ${p.view_count} views</div>
+                        </div>
+                        ${p.skill_name ? `<span class="badge badge-purple">${p.skill_name}</span>` : ''}
+                        ${p.is_answered ? '<span class="badge badge-green">✓ Answered</span>' : ''}
+                    </div>
+                    <h2 style="font-size:1.2rem;margin-bottom:0.75rem;background:none;-webkit-text-fill-color:var(--text-primary)">${p.title || ''}</h2>
+                    <p class="text-sm" style="margin-bottom:1.5rem;line-height:1.7">${p.content}</p>
+                    <h3 style="font-size:0.95rem;margin-bottom:1rem;color:var(--text-secondary)">${data.replies.length} Replies</h3>
+                    ${data.replies.map(r => `
+                        <div style="padding:0.75rem;background:var(--bg-glass);border-radius:var(--radius-md);margin-bottom:0.5rem;border-left:3px solid var(--accent-purple)">
+                            <div class="flex items-center gap-1 mb-1">
+                                ${renderAvatar(r.full_name, 'sm')}
+                                <strong class="text-sm">${r.full_name}</strong>
+                                <span class="text-xs text-muted">${timeAgo(r.created_at)}</span>
+                                <span class="text-xs" style="margin-left:auto">👍 ${r.upvotes}</span>
+                            </div>
+                            <p class="text-sm">${r.content}</p>
+                        </div>
+                    `).join('')}
+                    <form id="reply-form" style="margin-top:1rem" onsubmit="submitReply(event, ${postId}, ${p.skill_id || 'null'})">
+                        <div class="form-group">
+                            <textarea class="form-control" id="reply-content" placeholder="Write your reply..." required style="min-height:60px"></textarea>
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary" onclick="document.getElementById('post-modal').classList.remove('active')">Close</button>
+                            <button type="submit" class="btn btn-primary">Reply</button>
+                        </div>
+                    </form>
+                `;
+                document.getElementById('post-modal').classList.add('active');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function submitReply(e, postId, skillId) {
+            e.preventDefault();
+            if (!requireAuth()) return;
+            try {
+                await apiPost('/forum', {
+                    author_id: currentUser.user_id,
+                    skill_id: skillId,
+                    parent_id: postId,
+                    content: document.getElementById('reply-content').value
+                });
+                showToast('Reply posted!');
+                viewPost(postId); // Refresh
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const posts = await apiGet('/forum');
+                const el = document.getElementById('forum-list');
+                el.innerHTML = posts.map(p => `
+                    <div class="card mb-2" style="cursor:pointer" onclick="viewPost(${p.post_id})">
+                        <div class="flex items-center gap-2">
+                            <div style="text-align:center;min-width:50px">
+                                <div style="font-size:1.2rem;font-weight:700;color:var(--accent-purple)">${p.upvotes}</div>
+                                <div class="text-xs text-muted">votes</div>
+                            </div>
+                            <div style="text-align:center;min-width:50px">
+                                <div style="font-size:1.2rem;font-weight:700;color:${p.reply_count > 0 ? 'var(--accent-green)' : 'var(--text-muted)'}">${p.reply_count}</div>
+                                <div class="text-xs text-muted">replies</div>
+                            </div>
+                            <div style="flex:1">
+                                <div class="flex items-center gap-1 mb-1">
+                                    <h3 style="font-size:1rem;font-weight:600">${p.title}</h3>
+                                    ${p.is_answered ? '<span class="badge badge-green">✓ Answered</span>' : ''}
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    ${p.skill_name ? `<span class="badge badge-purple">${p.skill_name}</span>` : ''}
+                                    <span class="text-xs text-muted">${p.author_name} • ${timeAgo(p.created_at)} • 👁 ${p.view_count}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                const skills = await apiGet('/skills/all');
+                document.getElementById('ask-skill').innerHTML = '<option value="">— None —</option>' +
+                    skills.map(s => `<option value="${s.skill_id}">${s.skill_name}</option>`).join('');
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        document.getElementById('ask-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!requireAuth()) return;
+            try {
+                await apiPost('/forum', {
+                    author_id: currentUser.user_id,
+                    skill_id: document.getElementById('ask-skill').value || null,
+                    title: document.getElementById('ask-title').value,
+                    content: document.getElementById('ask-content').value
+                });
+                showToast('Question posted!');
+                closeAskModal();
+                location.reload();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+
+        // Close modals on overlay click
+        document.querySelectorAll('.modal-overlay').forEach(o => {
+            o.addEventListener('click', e => { if (e.target === o) o.classList.remove('active'); });
+        });
+    </script>
+</body>
+</html>

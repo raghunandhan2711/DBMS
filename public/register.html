@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account — LearnSphere</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        .auth-page {
+            background-image:
+                radial-gradient(ellipse at 30% 20%, rgba(139, 92, 246, 0.12) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, rgba(6, 182, 212, 0.08) 0%, transparent 50%);
+        }
+
+        .auth-container {
+            display: flex;
+            width: 100%;
+            max-width: 960px;
+            min-height: 620px;
+            border-radius: var(--radius-xl);
+            overflow: hidden;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .auth-brand {
+            flex: 1;
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(139, 92, 246, 0.1));
+            backdrop-filter: blur(20px);
+            padding: 3rem 2.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .auth-brand::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(6, 182, 212, 0.06) 0%, transparent 70%);
+            animation: floatGlow 12s ease-in-out infinite;
+        }
+
+        @keyframes floatGlow { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(30px,-20px) scale(1.1)} 66%{transform:translate(-20px,30px) scale(0.95)} }
+
+        .auth-brand .brand-content { position: relative; z-index: 1; }
+
+        .auth-brand .logo-big {
+            display: flex; align-items: center; gap: 0.75rem;
+            font-size: 1.6rem; font-weight: 800; margin-bottom: 2rem;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .auth-brand .logo-big svg { width: 36px; height: 36px; flex-shrink: 0; }
+
+        .auth-brand h2 { font-size: 1.75rem; font-weight: 700; line-height: 1.3; margin-bottom: 1rem; }
+        .auth-brand p { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.7; margin-bottom: 2rem; }
+
+        .perks { list-style: none; }
+        .perks li {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 0.5rem 0; font-size: 0.9rem; color: var(--text-secondary);
+        }
+        .perks li .check {
+            width: 24px; height: 24px; border-radius: 50%;
+            background: rgba(16, 185, 129, 0.15); color: var(--accent-green);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.75rem; flex-shrink: 0;
+        }
+
+        .auth-form-panel {
+            flex: 1; background: var(--bg-secondary);
+            padding: 2.5rem 2.5rem; display: flex;
+            flex-direction: column; justify-content: center;
+        }
+        .auth-form-panel h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.3rem; }
+        .auth-form-panel .subtitle { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.75rem; }
+
+        .input-group { position: relative; margin-bottom: 1.1rem; }
+        .input-group label { display: block; font-size: 0.82rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.35rem; }
+        .input-wrapper { position: relative; }
+        .input-wrapper .icon { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); font-size: 1rem; opacity: 0.5; pointer-events: none; }
+        .input-wrapper input {
+            width: 100%; padding: 0.65rem 0.9rem 0.65rem 2.5rem;
+            background: var(--bg-input); border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm); color: var(--text-primary);
+            font-family: var(--font-family); font-size: 0.9rem;
+            transition: all var(--transition-fast);
+        }
+        .input-wrapper input:focus { outline: none; border-color: var(--accent-purple); box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1); }
+        .input-wrapper input::placeholder { color: var(--text-muted); }
+
+        .input-error { font-size: 0.78rem; color: var(--accent-red); margin-top: 0.25rem; display: none; }
+        .input-group.error .input-wrapper input { border-color: var(--accent-red); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1); }
+        .input-group.error .input-error { display: block; }
+
+        .password-strength { height: 3px; border-radius: 2px; background: var(--bg-input); margin-top: 0.4rem; overflow: hidden; }
+        .password-strength .bar { height: 100%; width: 0; border-radius: 2px; transition: all 0.3s ease; }
+
+        .btn-submit {
+            width: 100%; padding: 0.75rem; margin-top: 0.5rem;
+            background: var(--gradient-primary); border: none; border-radius: var(--radius-sm);
+            color: white; font-family: var(--font-family); font-size: 0.95rem; font-weight: 600;
+            cursor: pointer; transition: all var(--transition-fast);
+        }
+        .btn-submit:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3); }
+        .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-submit .spinner-small { display: none; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 0.5rem; }
+        .btn-submit.loading .spinner-small { display: inline-block; }
+
+        .alert { padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-size: 0.85rem; margin-bottom: 1rem; display: none; align-items: center; gap: 0.5rem; animation: slideDown 0.3s ease; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } }
+        .alert-error { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: var(--accent-red); }
+        .alert-success { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); color: var(--accent-green); }
+
+        .signin-link { text-align: center; margin-top: 1.5rem; font-size: 0.88rem; color: var(--text-secondary); }
+        .signin-link a { font-weight: 600; }
+
+        @media (max-width: 768px) { .auth-container { flex-direction: column; max-width: 440px; } .auth-brand { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="auth-page">
+        <div class="auth-container">
+            <!-- Left: Branding -->
+            <div class="auth-brand">
+                <div class="brand-content">
+                    <div class="logo-big">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="url(#grad)" stroke-width="2">
+                            <defs><linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#8b5cf6"/>
+                                <stop offset="100%" style="stop-color:#06b6d4"/>
+                            </linearGradient></defs>
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                        </svg>
+                        LearnSphere
+                    </div>
+                    <h2>Start your learning journey today.</h2>
+                    <p>Create a free account and unlock everything LearnSphere has to offer.</p>
+                    <ul class="perks">
+                        <li><span class="check">✓</span> Teach skills and earn XP points</li>
+                        <li><span class="check">✓</span> Book free 1-on-1 sessions with peers</li>
+                        <li><span class="check">✓</span> Join study groups and collaborate</li>
+                        <li><span class="check">✓</span> Share and discover learning resources</li>
+                        <li><span class="check">✓</span> Build your reputation on the leaderboard</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Right: Register Form -->
+            <div class="auth-form-panel">
+                <h1>Create your account</h1>
+                <p class="subtitle">It's free — no credit card required</p>
+
+                <div class="alert alert-error" id="alert-box">
+                    <span>⚠</span><span id="alert-message"></span>
+                </div>
+
+                <form id="register-form" novalidate>
+                    <div class="input-group" id="group-fullname">
+                        <label for="full_name">Full Name</label>
+                        <div class="input-wrapper">
+                            <span class="icon">👤</span>
+                            <input type="text" id="full_name" placeholder="John Doe" required>
+                        </div>
+                        <div class="input-error">Please enter your full name</div>
+                    </div>
+
+                    <div class="input-group" id="group-username">
+                        <label for="username">Username</label>
+                        <div class="input-wrapper">
+                            <span class="icon">@</span>
+                            <input type="text" id="username" placeholder="johndoe" autocomplete="username" required>
+                        </div>
+                        <div class="input-error">Username must be at least 3 characters</div>
+                    </div>
+
+                    <div class="input-group" id="group-email">
+                        <label for="email">Email Address</label>
+                        <div class="input-wrapper">
+                            <span class="icon">✉</span>
+                            <input type="email" id="email" placeholder="john@example.com" autocomplete="email" required>
+                        </div>
+                        <div class="input-error">Please enter a valid email</div>
+                    </div>
+
+                    <div class="input-group" id="group-password">
+                        <label for="password">Password</label>
+                        <div class="input-wrapper">
+                            <span class="icon">🔒</span>
+                            <input type="password" id="password" placeholder="At least 6 characters" autocomplete="new-password" required>
+                        </div>
+                        <div class="password-strength"><div class="bar" id="strength-bar"></div></div>
+                        <div class="input-error">Password must be at least 6 characters</div>
+                    </div>
+
+                    <button type="submit" class="btn-submit" id="submit-btn">
+                        <span class="spinner-small"></span>
+                        <span class="btn-text">Create Account</span>
+                    </button>
+                </form>
+
+                <p class="signin-link">
+                    Already have an account? <a href="/login.html">Sign in →</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        const form = document.getElementById('register-form');
+        const submitBtn = document.getElementById('submit-btn');
+        const alertBox = document.getElementById('alert-box');
+        const alertMsg = document.getElementById('alert-message');
+
+        function showAlert(msg, type='error') {
+            alertBox.className = `alert alert-${type}`;
+            alertMsg.textContent = msg;
+            alertBox.style.display = 'flex';
+        }
+
+        // Password strength meter
+        document.getElementById('password').addEventListener('input', function() {
+            const bar = document.getElementById('strength-bar');
+            const len = this.value.length;
+            let width = 0, color = 'var(--accent-red)';
+            if (len >= 10) { width = 100; color = 'var(--accent-green)'; }
+            else if (len >= 8) { width = 75; color = 'var(--accent-cyan)'; }
+            else if (len >= 6) { width = 50; color = 'var(--accent-amber)'; }
+            else if (len >= 3) { width = 25; color = 'var(--accent-red)'; }
+            bar.style.width = width + '%';
+            bar.style.background = color;
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            document.querySelectorAll('.input-group').forEach(g => g.classList.remove('error'));
+            alertBox.style.display = 'none';
+
+            const full_name = document.getElementById('full_name').value.trim();
+            const username = document.getElementById('username').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            let valid = true;
+
+            if (!full_name) { document.getElementById('group-fullname').classList.add('error'); valid = false; }
+            if (!username || username.length < 3) { document.getElementById('group-username').classList.add('error'); valid = false; }
+            if (!email || !email.includes('@')) { document.getElementById('group-email').classList.add('error'); valid = false; }
+            if (!password || password.length < 6) { document.getElementById('group-password').classList.add('error'); valid = false; }
+            if (!valid) return;
+
+            submitBtn.classList.add('loading');
+            submitBtn.disabled = true;
+
+            try {
+                const data = await apiPost('/auth/register', { full_name, username, email, password });
+                setCurrentUser(data.user);
+                showAlert('Account created! Redirecting to dashboard...', 'success');
+                setTimeout(() => window.location.href = '/dashboard.html', 1000);
+            } catch (err) {
+                showAlert(err.message);
+                submitBtn.classList.remove('loading');
+                submitBtn.disabled = false;
+            }
+        });
+
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('input', () => {
+                input.closest('.input-group').classList.remove('error');
+                alertBox.style.display = 'none';
+            });
+        });
+
+        if (currentUser) window.location.href = '/dashboard.html';
+    </script>
+</body>
+</html>

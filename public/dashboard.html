@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — LearnSphere</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header id="navbar" class="navbar"></header>
+    <div class="main-content">
+        <div class="page-header">
+            <h1>Welcome back, <span class="gradient-text" id="user-name">Learner</span></h1>
+            <p>Here's what's happening in your learning journey</p>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid" id="stats-grid"></div>
+
+        <!-- Two columns -->
+        <div class="grid-2">
+            <!-- Upcoming Sessions -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">📅 Upcoming Sessions</h3>
+                    <a href="/sessions.html" class="btn btn-ghost btn-sm">View All →</a>
+                </div>
+                <div id="upcoming-sessions"><div class="spinner"></div></div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">⚡ Recent Activity</h3>
+                </div>
+                <div id="recent-activity"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+        <!-- Leaderboard -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h3 class="card-title">🏆 XP Leaderboard</h3>
+            </div>
+            <div id="leaderboard"><div class="spinner"></div></div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!requireAuth()) return;
+            document.getElementById('user-name').textContent = currentUser.full_name;
+
+            try {
+                const data = await apiGet(`/dashboard/${currentUser.user_id}`);
+                const s = data.stats || {};
+
+                // Stats grid
+                document.getElementById('stats-grid').innerHTML = `
+                    <div class="stat-card"><div class="stat-icon purple">📖</div><div><div class="stat-value">${s.sessions_taught || 0}</div><div class="stat-label">Sessions Taught</div></div></div>
+                    <div class="stat-card"><div class="stat-icon cyan">🎓</div><div><div class="stat-value">${s.sessions_learned || 0}</div><div class="stat-label">Sessions Learned</div></div></div>
+                    <div class="stat-card"><div class="stat-icon green">🎯</div><div><div class="stat-value">${s.skills_teaching || 0}</div><div class="stat-label">Skills Teaching</div></div></div>
+                    <div class="stat-card"><div class="stat-icon amber">⚡</div><div><div class="stat-value">${s.xp_points || 0}</div><div class="stat-label">XP Points</div></div></div>
+                    <div class="stat-card"><div class="stat-icon pink">⭐</div><div><div class="stat-value">${s.avg_rating || '—'}</div><div class="stat-label">Avg Rating</div></div></div>
+                    <div class="stat-card"><div class="stat-icon purple">👥</div><div><div class="stat-value">${s.groups_joined || 0}</div><div class="stat-label">Groups Joined</div></div></div>
+                `;
+
+                // Upcoming sessions
+                const uEl = document.getElementById('upcoming-sessions');
+                if (data.upcoming.length === 0) {
+                    uEl.innerHTML = '<div class="empty-state"><p>No upcoming sessions</p></div>';
+                } else {
+                    uEl.innerHTML = data.upcoming.map(s => `
+                        <div class="leaderboard-item">
+                            <div>
+                                <div class="name">${s.title}</div>
+                                <div class="meta">${s.skill_name} • ${formatDateTime(s.session_date)} • ${s.duration_min}min</div>
+                            </div>
+                            ${statusBadge(s.status)}
+                        </div>
+                    `).join('');
+                }
+
+                // Activity
+                const aEl = document.getElementById('recent-activity');
+                if (data.activity.length === 0) {
+                    aEl.innerHTML = '<div class="empty-state"><p>No recent activity</p></div>';
+                } else {
+                    const icons = { session_booked:'📅', session_completed:'✅', group_joined:'👥', resource_shared:'📚', review_posted:'⭐', forum_post_created:'💬', xp_earned:'⚡', user_registered:'🎉', group_created:'👥' };
+                    aEl.innerHTML = data.activity.map(a => `
+                        <div class="leaderboard-item">
+                            <span style="font-size:1.2rem">${icons[a.action] || '📌'}</span>
+                            <div class="leaderboard-info">
+                                <div class="name">${a.details || a.action.replace(/_/g, ' ')}</div>
+                                <div class="meta">${timeAgo(a.created_at)}</div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                // Leaderboard
+                const leaders = await apiGet('/dashboard/leaderboard/top');
+                document.getElementById('leaderboard').innerHTML = leaders.map((u, i) => `
+                    <div class="leaderboard-item">
+                        <div class="leaderboard-rank ${i < 3 ? 'rank-' + (i+1) : ''}" ${i >= 3 ? 'style="background:var(--bg-input);color:var(--text-secondary)"' : ''}>${i + 1}</div>
+                        ${renderAvatar(u.full_name)}
+                        <div class="leaderboard-info">
+                            <div class="name">${u.full_name}</div>
+                            <div class="meta">@${u.username} • ${renderStars(u.avg_rating)} • ${u.teaching_hours}h taught</div>
+                        </div>
+                        <span class="xp-badge">⚡ ${u.xp_points} XP</span>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to load dashboard', 'error');
+            }
+        });
+    </script>
+</body>
+</html>

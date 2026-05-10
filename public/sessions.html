@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sessions — LearnSphere</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header id="navbar" class="navbar"></header>
+    <div class="main-content">
+        <div class="page-header flex justify-between items-center">
+            <div>
+                <h1>📅 <span class="gradient-text">Learning Sessions</span></h1>
+                <p>Book, manage, and review your 1-on-1 learning sessions</p>
+            </div>
+            <button class="btn btn-primary" onclick="openBookModal()">+ Book Session</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="filterSessions('all',this)">All</button>
+            <button class="tab" onclick="filterSessions('pending',this)">Pending</button>
+            <button class="tab" onclick="filterSessions('confirmed',this)">Confirmed</button>
+            <button class="tab" onclick="filterSessions('completed',this)">Completed</button>
+        </div>
+
+        <div id="sessions-list"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Book Session Modal -->
+    <div class="modal-overlay" id="book-modal">
+        <div class="modal">
+            <h2>Book a Session</h2>
+            <form id="book-form">
+                <div class="form-group">
+                    <label>Skill</label>
+                    <select class="form-control" id="book-skill" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Tutor</label>
+                    <select class="form-control" id="book-tutor" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Session Title</label>
+                    <input type="text" class="form-control" id="book-title" placeholder="e.g., React Hooks Deep Dive" required>
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea class="form-control" id="book-desc" placeholder="What do you want to learn?"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Date & Time</label>
+                    <input type="datetime-local" class="form-control" id="book-date" required>
+                </div>
+                <div class="form-group">
+                    <label>Duration (minutes)</label>
+                    <select class="form-control" id="book-duration">
+                        <option value="30">30 min</option>
+                        <option value="60" selected>60 min</option>
+                        <option value="90">90 min</option>
+                        <option value="120">120 min</option>
+                    </select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeBookModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Book Session</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let allSessions = [];
+
+        function filterSessions(status, btn) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            const filtered = status === 'all' ? allSessions : allSessions.filter(s => s.status === status);
+            renderSessions(filtered);
+        }
+
+        function renderSessions(sessions) {
+            const el = document.getElementById('sessions-list');
+            if (sessions.length === 0) {
+                el.innerHTML = '<div class="empty-state"><div class="icon">📅</div><h3>No sessions found</h3></div>';
+                return;
+            }
+            el.innerHTML = '<div class="grid-2">' + sessions.map(s => `
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">${s.title}</h3>
+                        ${statusBadge(s.status)}
+                    </div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="badge badge-purple">${s.skill_name}</span>
+                        <span class="text-xs text-muted">${s.duration_min} min</span>
+                    </div>
+                    <p class="text-sm text-muted mb-2">${s.description || ''}</p>
+                    <div class="flex items-center gap-2 mb-1">
+                        ${renderAvatar(s.tutor_fullname, 'sm')}
+                        <span class="text-sm"><strong>Tutor:</strong> ${s.tutor_fullname}</span>
+                    </div>
+                    <div class="flex items-center gap-2 mb-2">
+                        ${renderAvatar(s.learner_fullname, 'sm')}
+                        <span class="text-sm"><strong>Learner:</strong> ${s.learner_fullname}</span>
+                    </div>
+                    <div class="text-xs text-muted">📅 ${formatDateTime(s.session_date)}</div>
+                    ${s.status === 'confirmed' && currentUser && (s.tutor_id === currentUser.user_id || s.learner_id === currentUser.user_id)
+                        ? `<button class="btn btn-success btn-sm mt-2" onclick="completeSession(${s.session_id})">✓ Mark Complete</button>`
+                        : ''}
+                </div>
+            `).join('') + '</div>';
+        }
+
+        async function completeSession(id) {
+            try {
+                const res = await apiPut(`/sessions/${id}/complete`);
+                showToast(res.message);
+                loadSessions();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function openBookModal() {
+            if (!requireAuth()) return;
+            document.getElementById('book-modal').classList.add('active');
+        }
+
+        function closeBookModal() {
+            document.getElementById('book-modal').classList.remove('active');
+        }
+
+        async function loadSessions() {
+            allSessions = await apiGet('/sessions');
+            renderSessions(allSessions);
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                await loadSessions();
+
+                // Load skills & users for booking modal
+                const skills = await apiGet('/skills/all');
+                const users = await apiGet('/auth/users');
+
+                document.getElementById('book-skill').innerHTML = skills.map(s =>
+                    `<option value="${s.skill_id}">${s.skill_name}</option>`
+                ).join('');
+
+                document.getElementById('book-tutor').innerHTML = users
+                    .filter(u => currentUser && u.user_id !== currentUser.user_id)
+                    .map(u => `<option value="${u.user_id}">${u.full_name} (@${u.username})</option>`)
+                    .join('');
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        document.getElementById('book-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!requireAuth()) return;
+            try {
+                const res = await apiPost('/sessions', {
+                    tutor_id: parseInt(document.getElementById('book-tutor').value),
+                    learner_id: currentUser.user_id,
+                    skill_id: parseInt(document.getElementById('book-skill').value),
+                    title: document.getElementById('book-title').value,
+                    description: document.getElementById('book-desc').value,
+                    session_date: document.getElementById('book-date').value,
+                    duration_min: parseInt(document.getElementById('book-duration').value)
+                });
+                showToast(res.message);
+                closeBookModal();
+                loadSessions();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skills — LearnSphere</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header id="navbar" class="navbar"></header>
+    <div class="main-content">
+        <div class="page-header flex justify-between items-center">
+            <div>
+                <h1>🎯 <span class="gradient-text">Skill Marketplace</span></h1>
+                <p>Discover skills, find tutors, and start learning</p>
+            </div>
+            <div class="search-bar">
+                <span>🔍</span>
+                <input type="text" placeholder="Search skills..." id="skill-search" oninput="filterSkills()">
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('marketplace',this)">Marketplace</button>
+            <button class="tab" onclick="switchTab('requests',this)">Skill Requests</button>
+            <button class="tab" onclick="switchTab('myskills',this)">My Skills</button>
+        </div>
+
+        <div id="tab-marketplace"><div class="grid-3" id="skills-grid"><div class="spinner"></div></div></div>
+        <div id="tab-requests" class="hidden"><div id="requests-list"><div class="spinner"></div></div></div>
+        <div id="tab-myskills" class="hidden"><div id="myskills-list"><div class="spinner"></div></div></div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let allSkills = [];
+
+        function switchTab(tab, btn) {
+            document.querySelectorAll('[id^=tab-]').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            btn.classList.add('active');
+        }
+
+        function filterSkills() {
+            const q = document.getElementById('skill-search').value.toLowerCase();
+            renderSkills(allSkills.filter(s => s.skill_name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q)));
+        }
+
+        function renderSkills(skills) {
+            const grid = document.getElementById('skills-grid');
+            if (skills.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><h3>No skills found</h3></div>';
+                return;
+            }
+            grid.innerHTML = skills.map(s => `
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">${s.skill_name}</h3>
+                        <span class="badge badge-purple">${s.category}</span>
+                    </div>
+                    <p class="text-sm text-muted mb-2">${s.description || 'No description available'}</p>
+                    <div class="flex gap-2" style="flex-wrap:wrap">
+                        <span class="badge badge-cyan">👨‍🏫 ${s.tutor_count} tutors</span>
+                        <span class="badge badge-green">🎓 ${s.learner_count} learners</span>
+                        <span class="badge badge-amber">📅 ${s.total_sessions} sessions</span>
+                        <span class="badge badge-pink">📚 ${s.resource_count} resources</span>
+                    </div>
+                    <div class="mt-2">
+                        <button class="btn btn-primary btn-sm" onclick="viewTutors(${s.skill_id}, '${s.skill_name}')">Find Tutors</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function viewTutors(skillId, skillName) {
+            try {
+                const tutors = await apiGet(`/skills/tutors/${skillId}`);
+                const html = tutors.length === 0
+                    ? '<p class="text-muted">No tutors available yet</p>'
+                    : tutors.map(t => `
+                        <div class="leaderboard-item">
+                            ${renderAvatar(t.full_name)}
+                            <div class="leaderboard-info">
+                                <div class="name">${t.full_name}</div>
+                                <div class="meta">${renderStars(t.avg_rating)} • ${t.teaching_hours}h taught</div>
+                            </div>
+                            ${proficiencyBadge(t.proficiency)}
+                            <a href="/sessions.html?tutor=${t.user_id}&skill=${skillId}" class="btn btn-primary btn-sm">Book</a>
+                        </div>
+                    `).join('');
+
+                // Show in a simple modal
+                const overlay = document.createElement('div');
+                overlay.className = 'modal-overlay active';
+                overlay.innerHTML = `<div class="modal"><h2>Tutors for ${skillName}</h2>${html}<div class="modal-actions"><button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Close</button></div></div>`;
+                document.body.appendChild(overlay);
+                overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                allSkills = await apiGet('/skills');
+                renderSkills(allSkills);
+
+                // Load requests
+                const requests = await apiGet('/skills/requests');
+                document.getElementById('requests-list').innerHTML = requests.length === 0
+                    ? '<div class="empty-state"><h3>No open requests</h3></div>'
+                    : '<div class="grid-3">' + requests.map(r => `
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="badge badge-purple">${r.skill_name}</span>
+                                ${statusBadge(r.status)}
+                            </div>
+                            <p class="text-sm mb-1">${r.description}</p>
+                            <div class="flex items-center gap-1 mt-1">
+                                ${renderAvatar(r.full_name, 'sm')}
+                                <span class="text-xs text-muted">${r.full_name} • ${timeAgo(r.created_at)}</span>
+                            </div>
+                        </div>
+                    `).join('') + '</div>';
+
+                // My skills
+                if (currentUser) {
+                    const mySkills = await apiGet(`/skills/user/${currentUser.user_id}`);
+                    document.getElementById('myskills-list').innerHTML = mySkills.length === 0
+                        ? '<div class="empty-state"><h3>No skills added yet</h3></div>'
+                        : '<div class="grid-3">' + mySkills.map(s => `
+                            <div class="card">
+                                <div class="card-header">
+                                    <h3 class="card-title">${s.skill_name}</h3>
+                                    <span class="badge badge-purple">${s.category}</span>
+                                </div>
+                                <div class="flex gap-1 mt-1">
+                                    ${proficiencyBadge(s.proficiency)}
+                                    ${s.can_teach ? '<span class="badge badge-green">Teaching</span>' : ''}
+                                    ${s.wants_to_learn ? '<span class="badge badge-cyan">Learning</span>' : ''}
+                                </div>
+                            </div>
+                        `).join('') + '</div>';
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('skills-grid').innerHTML = '<div class="empty-state"><h3>Could not load skills</h3><p>Make sure the server and database are running</p></div>';
+            }
+        });
+    </script>
+</body>
+</html>
